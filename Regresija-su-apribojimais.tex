@@ -1,0 +1,410 @@
+\documentclass[a4paper, 12pt]{article}
+
+\usepackage[utf8]{inputenc}            
+\usepackage[L7x]{fontenc}              
+\usepackage[lithuanian]{babel}         
+
+\usepackage{lmodern}                   
+\usepackage{microtype}                 
+\usepackage{indentfirst}              
+\usepackage{icomma}                    
+\usepackage{amsmath, amssymb, amsthm}  
+\usepackage{graphicx}                  
+\usepackage{float}                     
+\usepackage{booktabs}                  
+\usepackage{caption}                   
+\usepackage{geometry}                 
+\usepackage{hyperref}                  
+
+
+\geometry{      left = 2.5cm,          
+               right = 2.0cm, 
+                 top = 2.0cm, 
+              bottom = 2.0cm
+}
+
+\captionsetup{format = hang,           
+           labelfont = bf,
+           tablename = lentelė,
+          figurename = pav,  
+            labelsep = period
+}
+
+\hypersetup{ unicode = true,           
+         linktocpage = false, 
+          colorlinks = true, 
+           linkcolor = red,
+           citecolor = blue,
+            pdftitle = {Lokali-regresija},
+           pdfauthor = {Tomas Pikiotas}
+}
+
+\usepackage{titlesec}                  
+\titlelabel{\thetitle.\quad}           
+
+\let\tocnumdot\numberline              
+\def\numberline#1{\tocnumdot{#1.}}     
+
+
+\linespread{1.3}
+
+\title{Regresijos su apribojimais taikymas tiriant kainos ir euro įvedimo priklausomybę}
+\author{Tomas Pikiotas}
+\date{} 
+
+\begin{document}
+
+\tableofcontents
+
+\listoffigures
+
+\listoftables
+
+\section{Duomenys}
+
+Šiam laboratoriniam darbui atlikti naudojamos mineralinio vandens kainos: 12 stebinių 2014 m. kas mėnesį ir 12 stebinių 2015 m. kas mėnesį. Lietuvoje euras įvestas 2015 m. sausio 1 d., todėl tai labai tinkamas duomenų rinkinys prekių kainoms ir euro įvedimo priklausomybei tirti. Duomenų lentelėje yra trys stulpeliai (kintamieji):
+\\
+metų ir mėnesio numerio žymėjimas, po 12 stebinių 2014 ir 2015 m.;
+\\
+\texttt{t} -- laiko momentas, kuris prasideda nuo 1 ir baigiasi ties 24; kintamojo \texttt{t} reikšmė 13 žymi euro įvedimo pradžią;
+\\
+\texttt{Mineralinis vanduo} -- konkrečios mineralinio vandens kainos konkrečiu laikotarpiu.
+\\
+\\
+Skaičiavimams ir statistiniams testams atlikti bus naudojama programavimo kalba \texttt{R}, todėl reikia persikelti duomenų rinkinį į \texttt{R} iš \texttt{Excel} failo. Tai padaryti labai paprasta -- tam yra specialiai sukurta funkcija. Taip pat reikia pakeisti duomenų rinkinio tipą iš \texttt{tibble} į \texttt{data.frame} formatą. Duomenų rinkinio nuskaitymas ir perkėlimas į \texttt{R} atrodo taip:
+
+\begin{verbatim}
+duomenys <- readxl::read_excel("duomenys - vanduo.xlsx")
+duomenys <- as.data.frame(duomenys)
+\end{verbatim}
+
+\section{Tiesinės regresijos su apribojimais modelis}
+
+Norint vizualiai įvertinti kainų kitimą prieš euro įvedimą ir po euro įvedimo galima nubraižyti kintamųjų sklaidos diagramą. Šiuo atveju $X$ -- laiko momentas \texttt{t}, o $Y$ -- mineralinio vandens kaina tam tikru laikotarpiu.  Grafiko braižymas ir rezultatas atrodo taip:
+
+\begin{verbatim}
+plot(x = duomenys$t,
+     y = duomenys$`Mineralinis vanduo`,
+     type = "l", xlab = "t", ylab = "Kaina")
+abline(v = 13, lty = 2)
+legend("bottomright",
+       legend = "Euro įvedimo laiko momentas",
+       lty = 2, cex = 0.9, bty = "n")
+\end{verbatim}
+
+\begin{figure}[H]
+\centering
+\includegraphics[scale = 0.7]{Grafikas}
+\caption{Mineralinio vandens kainų kitimas 2014 m. ir 2015 m.}
+\label{Grafikas}
+\end{figure}
+
+Čia euras įvestas, kai $t_0 = 13$. Galima pastebėti, kad kainos prieš euro įvedimą buvo mažesnės, po euro įvedimo -- didesnės. Tačiau iš grafiko sunku pakomentuoti, kaip sparčiai kinta reikšmės vienoje ir kitoje grupėje. Sunku nustatyti, ar euro įvedimas lėmė kokį nors kainų kitimą. Patogiau $Y$ (mineralinio vandens kainos) kitimą aprašyti kaip tiesinę funkciją. Tačiau tai bus ne viena, o dvi atskiros tiesinės funkcijos: viena iki euro įvedimo, o kita -- po euro įvedimo. Apibendrintai $Y$ išraišką galima užrašyti taip:
+
+\begin{equation}
+\label{eq:tiesės}
+Y_t = 
+\begin{cases} 
+a_0 + a_1 t + \varepsilon_t, & \text{ kai } t \leqslant k, \\ 
+b_0 + b_1 t + \varepsilon_t, & \text{ kai } t > k.
+\end{cases}
+\end{equation}
+
+Čia $k = 12$, nes $t$ su tokia reikšme dar priklauso pirmai tiesinei priklausomybei ir tenkinama nelygybė $t \leqslant k$.
+\\
+\\
+Kaip matoma~\ref{Grafikas} paveiksle, abi kreivės yra susijungusios. Tai reiškia, kad tiesės iš~\eqref{eq:tiesės} sistemos taip pat turi būti sujungtos taške $k$. Reikia įsivesti papildomą apribojimą modelio parametrams, kad bendra kreivė būtų tolydi:
+
+\begin{equation}
+\label{eq:apribojimas}
+a_0 + a_1 k = b_0 + b_1 k.
+\end{equation}
+
+Matriciniu pavidalu bet koks tiesinės regresijos modelis užrašomas taip:
+
+\begin{equation}
+Y = X \beta + \varepsilon \text{ arba } \begin{pmatrix} Y_1 \\ Y_2 \\ \vdots \\ Y_n \end{pmatrix} = \begin{pmatrix} 1 & X_{11} & X_{12} & \ldots & X_{1k} \\ 1 & X_{21} & X_{22} & \ldots & X_{2k} \\ \vdots & \vdots & \vdots & \vdots & \vdots \\ 1 & X_{n1} & X_{n2} & \ldots & X_{nk} \end{pmatrix} \times \begin{pmatrix} \beta_0 \\ \beta_1 \\ \vdots \\ \beta_k \end{pmatrix} + \begin{pmatrix} \varepsilon_1 \\ \varepsilon_2 \\ \vdots \\ \varepsilon_n \end{pmatrix},
+\end{equation}
+
+čia $n$ -- imties tūris, o $k + 1$ -- modelio parametrų skaičius. $X$ atitinka modelio plano matricą, kuria galima nustatyti visą modelio struktūrą. Pavyzdžiui, jos dydis yra $n \times k + 1$, todėl iškart galima nustatyti stebinių skaičių ir nežinomų parametrų skaičių. Vienetų stulpelis plano matricoje $X$ atitinka modelio laisvąjį narį $\beta_0$. Problema su $Y_t$ išraiškos~\eqref{eq:tiesės} formule yra ta, kad nėra bendro laisvojo nario, o yra du atskiri -- $a_0$ ir $b_0$. Būtų gerai juos sujungti į vieną norint korektiškai įvertinti modelio parametrus.
+\\
+\\
+\eqref{eq:apribojimas} apribojimas iš tikrųjų nurodo, kad keturi parametrai yra tiesiškai susiję. Vieną iš jų galima išsireikšti kaip kitų trijų tiesinę kombinaciją. Patogiau išreikšti arba $a_0$, arba $b_0$, nes jie nėra padauginti iš kokio nors koeficiento. Tegul išsireiškiamas $b_0$:
+
+\begin{align*}
+b_0 = a_0 + a_1 k - b_1 k = a_0 + k(a_1 - b_1).
+\end{align*}
+
+Tada tiesės iš~\eqref{eq:tiesės} formulės atrodo taip:
+
+\begin{equation}
+Y_t =
+\begin{cases}
+a_0 + a_1 t + \varepsilon_t, & \text{kai } t \leqslant k, \\
+a_0 + k(a_1 - b_1) + b_1 t + \varepsilon_t, & \text{kai } t > k.
+\end{cases}
+\end{equation}
+
+Dabar modelyje yra ne keturi, o tik trys parametrai: $a_0$, $a_1$ ir $b_1$. Galima pastebėti, kad abi tiesės turi tą patį parametrą $a_0$, kuris ir bus laisvasis narys. Dabar beliko sugalvoti, kaip užrašyti abiejų lygčių bendrą plano matricą. Pirmieji stulpeliai iki laiko momento $k$ rodys modelio struktūrą iki euro įvedimo, žemiau esantys stulpeliai -- modelio struktūrą po euro įvedimo. Tiek pirmoje, tiek antroje lygtyje yra tas pats laisvasis narys $a_0$, todėl visas plano matricos pirmas stulpelis bus sudarytas iš vienetų. Pirmoje lygtyje prie parametro $a_1$ yra kintamasis $t$, antroje lygtyje prie parametro $a_1$ -- skaičius $k$. Vadinasi, plano matricos antras stulpelis iki laiko momento $k$ bus sudarytas iš laiko momentų $t_1, t_2, \ldots, t_k$, po laiko momento $k$ šis stulpelis bus tiesiog užpildytas $k$ reikšmėmis. Parametro $b_1$ pirmoje lygtyje net nėra, todėl plano matricos trečias stulpelis iki $k$ bus užpildytas nuliais. Antroje lygtyje prie parametro $b_1$ yra $k$ ir $t$, juos sieja ryšys $b_1(t - k)$, todėl plano matricos trečiame stulpelyje po laiko momento $k$ bus reikšmės $t_{k + 1} - k, t_{k + 2} - k, \ldots, t_n - k$. Tada toks modelis matriciniu pavidalu atrodo taip:
+
+\begin{equation}
+Y = X \beta + \varepsilon \text{ arba } \begin{pmatrix} Y_1 \\ Y_2 \\ \vdots \\ Y_k \\ \hline Y_{k + 1} \\ Y_{k + 2} \\ \vdots \\ Y_n \end{pmatrix} = \begin{pmatrix} 1 & t_1 & 0 \\ 1 & t_2 & 0 \\ \vdots & \vdots & \vdots \\ 1 & k & 0 \\ \hline 1 & k & t_{k + 1} - k \\ 1 & k & t_{k + 2} - k \\ \vdots & \vdots & \vdots \\ 1 & k & t_n - k \end{pmatrix} \times \begin{pmatrix} a_0 \\ a_1 \\ b_1 \end{pmatrix} + \begin{pmatrix} \varepsilon_1 \\ \varepsilon_2 \\ \vdots \\ \varepsilon_k \\ \hline \varepsilon_{k + 1} \\ \varepsilon_{k + 2} \\ \vdots \\ \varepsilon_n \end{pmatrix}.
+\end{equation}
+
+Reikia įvertinti tokio regresinio modelio parametrus. Reikia, kad paklaidų vektoriaus $\varepsilon$ ilgis turi būti kuo mažesnis, t. y. $|\varepsilon| = |Y - X \beta| \to \min \limits_{\beta}$. Pagal vektoriaus ilgio apibrėžimą $|\varepsilon| = \sqrt{\varepsilon_1^2 + \varepsilon_2^2 + \cdots + \varepsilon_n^2}$, sprendžiant tokį optimizavimo uždavinį bus nepatogu vertinti parametrus, kadangi skaičiavimuose reikės naudoti kvadratinę šaknį. Geriau minimizuoti paklaidų ilgio kvadratą, t. y. $|\varepsilon|^2 = \varepsilon_1^2 + \varepsilon_2^2 + \cdots + \varepsilon_n^2 = \sum \limits_{i = 1}^n \varepsilon_i^2$. Vadinasi, ieškant parametrų vektoriaus $\beta$ sprendžiamas toks optimizavimo uždavinys:
+
+\begin{equation}
+|\varepsilon|^2 = \sum_{i = 1}^n \varepsilon_i^2 = \varepsilon^T \varepsilon \to \min_{\beta}.
+\end{equation}
+
+Sprendžiant tokį uždavinį reikės skaičiuoti dalines išvestines pagal kiekvieną parametrą, prisilyginti jas nuliui ir spręsti lygčių sistemą. Ją išsprendus gaunama parametrų $\hat \beta$ vektoriaus įvertinio formulė:
+
+\begin{equation}
+\label{eq:įvertiniai}
+\hat \beta = \left ( X^T X \right )^{-1} X^T Y.
+\end{equation}
+
+Pagal šią formulę ir bus vertinami parametrai $a_0$, $a_1$ ir $b_1$. Stebint mineralinio vandens kainas 2014 m. ir 2015 m. plano matrica $X$ ir $Y$ reikšmių vektorius atrodo taip:
+
+\begin{align*}
+X = 
+\begin{pmatrix} 
+1 & 1 & 0 \\
+1 & 2 & 0 \\
+1 & 3 & 0 \\
+1 & 4 & 0 \\
+1 & 5 & 0 \\
+1 & 6 & 0 \\
+1 & 7 & 0 \\
+1 & 8 & 0 \\
+1 & 9 & 0 \\
+1 & 10 & 0 \\
+1 & 11 & 0 \\
+1 & 12 & 0 \\
+\hline
+1 & 12 & 1 \\
+1 & 12 & 2 \\
+1 & 12 & 3 \\
+1 & 12 & 4 \\
+1 & 12 & 5 \\
+1 & 12 & 6 \\
+1 & 12 & 7 \\
+1 & 12 & 8 \\
+1 & 12 & 9 \\
+1 & 12 & 10 \\
+1 & 12 & 11 \\
+1 & 12 & 12 \\
+\end{pmatrix}, \quad
+Y =
+\begin{pmatrix}
+0,3449275 \\ 0,3507246 \\ 0,4028986 \\ 0,4318841 \\ 0,4318841 \\ 0,4347826 \\
+0,4608696 \\ 0,4608696 \\ 0,4898551 \\ 0,3800000 \\ 0,3800000 \\ 0,4000000 \\ \hline
+0,4500000 \\ 0,4900000 \\ 0,4900000 \\ 0,5900000 \\ 0,5900000 \\ 0,5500000 \\
+0,5900000 \\ 0,5900000 \\ 0,6200000 \\ 0,5900000 \\ 0,5500000 \\ 0,5500000
+\end{pmatrix}.
+\end{align*}
+
+Pasinaudojus~\eqref{eq:įvertiniai} formule ir ją pritaikius programavimo kalboje \texttt{R} gauti tokie parametrų $a_0$, $a_1$ ir $b_1$ įverčiai:
+
+\begin{verbatim}
+t <- duomenys$t
+Y <- duomenys$`Mineralinis vanduo`
+k <- 12
+
+X <- matrix(data = c(rep(1, times = n), 
+                     c(t[1:k], rep(k, times = n - k)),
+                     c(rep(0, times = k), c(t[(k + 1):n] - k))),
+            nrow = n,
+            ncol = 3)
+
+solve(crossprod(X)) %*% crossprod(X, Y)
+            [,1]
+[1,] 0.373640202
+[2,] 0.007383326
+[3,] 0.012977340
+\end{verbatim}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|c|c|c|c|}
+\hline \text{Parametras} & $a_0$ & $a_1$ & $b_1$ \\
+\hline \text{Įvertis} & 0,3736 & 0,0074 & 0,013 \\
+\hline
+\end{tabular}
+\caption{Regresinio modelio parametrų įverčiai}
+\label{įverčiai}
+\end{table}
+
+Su programavimo kalba \texttt{R} galima pasitikrinti, ar parametrai apskaičiuoti gerai. Šiuo atveju naudoti standartinę tiesinės regresijos modelio sudarymo funkciją \texttt{lm()} būtų sudėtinga, nes šiuo atveju modelis neturi išraiškos $Y = \beta_0 + \beta_1 X_1 + \beta_2 X_2 + \ldots + \beta_k X_k$. Modelis yra sudarytas iš dviejų tiesinių lygčių, o sujungus jas į vieną gautos parametrų tiesinės kombinacijos. Todėl norint sudaryti modelį geriau naudoti kitą \texttt{R} funkciją \texttt{lsfit()}. Nuo funkcijos \texttt{lm()} ji skiriasi tuo, kad funkcijai \texttt{lsfit()} reikia paduoti plano matricą $X$ ir $Y$ reikšmių vektorių. Be to, funkcija \texttt{lsfit()} neturi tokios išsamios \texttt{summary} lentelės kaip funkcija \texttt{lm()}. Plano matrica $X$ ir $Y$ vektorius jau yra sudaryti, todėl juos galima paduoti funkcijai \texttt{lsfit()}, tačiau prie argumento \texttt{interecpt} reikia nurodyti reikšmę \texttt{FALSE}, kadangi funkcija \texttt{lsfit()} automatiškai įtraukia laisvąjį narį, net jeigu plano matricoje jis jau yra. Šiuo atveju plano matricoje yra laisvasis narys (stulpelis, sudarytas iš vienetų), todėl funkcijai \texttt{lsfit()} padavus tik plano matricą ir vektorių $Y$ bus įvertinti ne trys, o keturi kintamieji, t. y. modelyje bus du laisvieji nariai, o taip neturėtų būti. Taigi funkcijos \texttt{lsfit()} rezultatas yra toks:
+
+\begin{verbatim}
+modelis <- lsfit(X, Y, intercept = FALSE)
+
+modelis$coefficients
+         X1          X2          X3 
+0.373640202 0.007383326 0.012977340 
+\end{verbatim}
+
+Nesunku įsitiktinti, kad įverčiai \texttt{X1}, \texttt{X2} ir \texttt{X3} atitinka parametrų $a_0$, $a_1$ ir $b_1$ įverčius. Nepaisant to, kad~\ref{įverčiai} lentelėje įverčiai yra suapvalinti, galima teigti, kad mažiausių kvadratų~\eqref{eq:įvertiniai} formulė ir \texttt{R} funkcija \texttt{lsfit()} davė tuos pačius rezultatus.
+\\
+\\
+Turint modelį galima apskaičiuoti $Y$ prognozes:
+
+\begin{equation}
+\label{eq:prognozės}
+\hat Y = X \hat \beta.
+\end{equation}
+
+Prognozių apskaičiavimas ir jų pavaizdavimas mineralinio vandens kainų kitimo laike grafike atrodo taip:
+
+\begin{verbatim}
+prognozes <- X %*% modelis$coefficients
+
+plot(x = duomenys$t,
+     y = duomenys$`Mineralinis vanduo`,
+     type = "l", xlab = "t", ylab = "Kaina")
+abline(v = 13, lty = 2)
+points(x = t, y = prognozes, pch = 20)
+legend("bottomright",
+       legend = c("Euro įvedimo laiko momentas",
+                  "Y prognozės laiko momentais t"),
+       lty = c(2, NA), pch = c(NA, 20), cex = 0.8, bty = "n")
+\end{verbatim}
+
+\begin{figure}[H]
+\centering
+\includegraphics[scale = 0.7]{Prognozes}
+\caption{Mineralinio vandens kainų kitimas laike ir kainų prognozės naudojant regresijos modelį}
+\label{prognozės}
+\end{figure}
+
+Galima pastebėti, kad prognozių išsidėstymas prieš įvedant eurą ir   po euro įvedimo šiek tiek skiriasi. Tačiau vien iš prognozių negalima daryti argumentuotų išvadų apie kainų kitimo greitį.
+
+\section{Hipotezės apie kainų kitimo spartą įvedus eurą tikrinimas}
+
+Reikia patikrinti, ar mineralinio vandens kainos po euro įvedimo pradėjo keistis (greičiau arba lėčiau). Tiesinėje funkcijoje $y = kx + b$ kintamojo $y$ kitimo nuo $x$ greitį aprašo koeficientas $k$. Panašiai yra ir šioje situacijoje -- galima pastebėti, kad~\eqref{eq:tiesės} formulėje lygtyse yra koeficientai $a_1$ ir $b_1$ Tai yra tiesių krypties koeficientai, kurie parodo, kaip pasikeičia kintamasis $Y_t$ (mineralinio vandens kaina), kai kintamasis $t$ (laiko momentas) padidėja. Todėl norint patikrinti, ar euras daro įtaką kainų kitimo spartai reikia tikrinti hipotezę, ar parametrai $a_1$ ir $b_1$ sutampa, t. y. ar jų skirtumas lygus nuliui. Tikrinama tokia hipotezė ir jos alternatyva:
+
+\begin{align*}
+\begin{cases}
+H_0: a_1 - b_1 = 0, \\
+H_1: a_1 - b_1 \ne 0.
+\end{cases}
+\end{align*}
+
+Iš~\ref{Grafikas} paveikslo matyti, kad kainų kitimas prieš euro įvedimą ir po euro įvedimo skiriasi. Be to, įvertinus parametrus paaiškėjo, kad jie nėra lygūs vienas kitam. Iš šių dviejų faktų aišku, kad skirtumas $a_1 - b_1$ nebus tiksliai lygus nuliui. Kaip ir kiekvienos hipotezės atveju, negalima iškart atmesti tokios nulinės hipotezės. Reikia apskaičiuoti tam tikrą statistiką, sudaryti kritinę sritį, kuri leidžia tam tikrus nukrypimus į vieną ar kitą pusę, ir stebėti, ar sudaryta statistika patenka į kritinę sritį.
+\\
+\\
+Pagal visas Stjudento testo taisykles reikėtų apskaičiuoti statistiką, kuri gaunama centravus ir normavus skirtumą $a_1 - b_1$:
+
+\begin{equation}
+T = \frac{\hat a_1 - \hat b_1}{\sqrt{\mathbb D \left ( \hat a_1 - \hat b_1 \right )}}.
+\end{equation}
+
+Problema yra ta, kad vardiklyje esanti dispersija nėra žinoma, o jeigu ir būtų žinoma, reikėtų gan sudėtingų skaičiavimų. Todėl galima tikrinti tą pačią hipotezę, bet šiek tiek kitu kampu. Nesunku pastebėti, kad skirtumas $a_1 - b_1$ -- parametrų $a_0$, $a_1$ ir  $b_1$ tiesinė kombinacija. Kad būtų paprasčiau, tegul parametrų $a_0$, $a_1$ ir $b_1$ vektorius yra $\beta = \begin{pmatrix} a_0 \\ a_1 \\ b_1 \end{pmatrix}$, o jų tiesinės kombinacijos koeficientai: $l = \begin{pmatrix} 0 \\ 1 \\ -1 \end{pmatrix}$. Tada
+
+\begin{equation}
+a_1 - b_1 = \begin{pmatrix} 0 & 1 & -1 \end{pmatrix} \times \begin{pmatrix} a_0 \\ a_1 \\ b_1 \end{pmatrix} = l^T \beta.
+\end{equation}
+
+Anksčiau suformuluotą hipotezę galima užrašyti tokiu pavidalu:
+
+\begin{align*}
+\begin{cases}
+H_0: l^T \beta = 0, \\
+H_1: l^T \beta \ne 0.
+\end{cases}
+\end{align*}
+
+Tikrinti tokią hipotezę -- lygiai tas pats, kas tikrinti, ar skirtumas $a_1 - b_1$ lygus nuliui. Naudojant tą patį Stjudento testą statistika bus tokia:
+
+\begin{equation}
+\label{eq:statistika}
+T = \frac{l^T \hat \beta}{\sqrt{\widehat{\mathbb D \left ( l^T \hat \beta \right )}}} \sim t(n - 3).
+\end{equation}
+
+Vietoj tikrosios dispersijos, kuri nėra žinoma, naudojama empirinė dispersija, o iš matematinės statistikos žinoma, kad tokios statistikos pasiskirstymo dėsnis yra nebe standartinis normalusis, o Stjudento su $n - 3$ laisvės laipsniais. Trys laisvės laipsniai prarandami, nes vektorius $\beta$ yra sudarytas iš trijų parametrų -- $a_0$, $a_1$ ir $b_1$. Jie vertinami iš tų pačių duomenų, kaip ir empirinė dispersija. Dydis $l^T \hat \beta$ yra normalusis, nes jame esantys įvertiniai $\hat a_0$, $\hat a_1$ ir $\hat b_1$ patys yra normalieji. Taip yra todėl, kad šiuos parametrus galima išreikšti per paklaidas, kurios pagal tiesinės regresijos modelio prielaidas yra normalieji dydžiai. Todėl parametrų įvertiniai $\hat a_0$, $\hat a_1$ ir $\hat b_1$, kaip paklaidų tiesinės kombinacijos, taip pat yra normalieji dydžiai. Vadinasi, parametrų įvertinių vektorius $\hat \beta$ taip pat yra normalusis dydis:
+
+\begin{align*}
+\hat \beta ~ \sim \mathcal N \left ( \beta, \Sigma_\beta \right ), \quad \Sigma_\beta = 
+\begin{pmatrix} 
+\mathbb D \hat a_0 & \text{cov} \left ( \hat a_0, \hat b_1 \right ) & \text{cov} \left ( \hat a_0, \hat b_1 \right ) \\
+\text{cov} \left ( \hat a_1, \hat a_0 \right ) & \mathbb D \hat a_1 & \text{cov} \left ( \hat a_1, \hat b_1 \right ) \\
+\text{cov} \left ( \hat b_1, \hat a_0 \right ) & \text{cov} \left ( \hat b_1, \hat a_1 \right ) & \mathbb D \hat b_1
+\end{pmatrix}.
+\end{align*}
+
+$l^T \hat \beta$ taip pat galima suvokti kaip vektoriaus $ \hat \beta$ tiesinę kombinaciją, todėl $l^T \hat \beta$ -- taip pat normalusis dydis.
+\\
+$l^T \hat \beta$ dispersija apskaičiuojama taip:
+
+\begin{align*}
+\mathbb D \left ( l^T \hat \beta \right ) = \text{cov} \left ( l^T \hat \beta, l^T \hat \beta \right ) & = \mathbb E \left ( \left ( l^T \hat \beta - \mathbb E \left ( l^T \hat \beta \right ) \right ) \left ( l^T \hat \beta - \mathbb E \left ( l^T \hat \beta \right ) \right ) \right ) = \\ & = \mathbb E \left ( \left ( l^T \left ( \hat \beta - \mathbb E \hat \beta \right ) \right ) ( \left ( l^T \left ( \hat \beta - \mathbb E \hat \beta \right ) \right ) \right ) = \\ & = l^T \mathbb E \left ( \left ( \hat \beta - \mathbb E \hat \beta \right ) ( \left ( \hat \beta - \mathbb E \hat \beta \right ) \right ) l = \\ & = l^T \text{cov} \left ( \hat \beta, \hat \beta \right ) l = \\ & = l^T \Sigma_\beta l.
+\end{align*}
+
+Kovariacijų matricoje $\Sigma_\beta$ visuose devyniuose elementuose yra paklaidų dispersija $\sigma^2$, kuri nėra žinoma. Tačiau įrašius empirinę paklaidų dispersiją $\hat \sigma^2$ vietoj tikrosios gaunama kita kovariacijų matricos formulė:
+
+\begin{equation}
+\Sigma_{\hat \beta} = \hat \sigma^2 \left ( X^T X \right )^{-1}.
+\end{equation}
+
+Tai reiškia, kad $l^T \hat \beta$ empirinė dispersija
+
+\begin{equation}
+\widehat{\mathbb D \left ( l^T \hat \beta \right )} = l^T \hat \sigma^2 \left ( X^T X \right )^{-1} l.
+\end{equation}
+
+Šią išraišką įstačius į statistikos~\eqref{eq:statistika} formulę gaunama statistika, kurią jau galima apskaičiuoti iš duomenų:
+
+\begin{equation}
+T = \frac{l^T \hat \beta}{\sqrt{l^T \hat \sigma^2 \left ( X^T X \right )^{-1} l}} \sim t(n - 3).
+\end{equation}
+
+Pasirinkus reikšmingumo lygmenį $\alpha$ sudaroma kritinė sritis:
+
+\begin{equation}
+K = \left ( -\infty, -t_{\frac \alpha 2}(n - 3) \right ) \bigcup \left ( t_{\frac \alpha 2}(n - 3), +\infty \right ).
+\end{equation}
+
+Tada nulinės hipotezės $H_0$ priėmimo / atmetimo taisyklė yra tokia:
+
+\begin{align*}
+\begin{cases}
+\text{Jeigu statistikos } T \text{ reikšmė } t \text{ patenka į kritinę sritį } K \text{, tai } H_0 \text{ atmetama.} \\
+\text{Jeigu statistikos } T \text{ reikšmė } t \text{ nepatenka į kritinę sritį } K \text{, tai } H_0 \text{ priimama.}  
+\end{cases}
+\end{align*}
+
+Tikrinant hipotezę su konkrečiais duomenimis, t. y. mineralinio vandens kainomis beveik visi dydžiai turimi, reikia tik apskaičiuoti paklaidų dispersijos įvertį $\hat \sigma^2$:
+
+\begin{align*}
+\sigma^2 = \frac{1}{n - 3} \sum_{i = 1}^n e_i^2 = \frac{1}{n - 3} \sum_{i = 1}^n \left ( Y_i - \hat Y_i \right )^2 = \frac{1}{n - 3} \sum_{i = 1}^n \left ( Y_i - X \hat \beta \right )^2 = 0,0021.
+\end{align*}
+
+Jeigu $l = \begin{pmatrix} 0 \\ 1 \\ -1 \end{pmatrix}$, $\hat \beta = \begin{pmatrix} 0,3736 \\ 0,0074 \\ 0,013 \end{pmatrix}$, $\hat \sigma^2 = 0,0021$, o plano matrica $X$ -- tokia pati, kaip anksčiau, tai statistikos reikšmė $t$ yra
+
+\begin{align*}
+t = \frac{l^T \hat \beta}{\sqrt{l^T \hat \sigma^2 \left ( X^T X \right )^{-1} l}} = -1,03.
+\end{align*}
+
+Tegul reikšmingumo lygmuo $\alpha = 0,05$. Tada Stjudento dėsnio su $n - 3$ laisvės laipsniais $\frac \alpha 2$ lygmens kvantilis lygus $t_{0,025}(24 - 3) = 2,08$. Tada kritinė sritis $K$ yra tokia:
+
+\begin{align*}
+K = (-\infty, -2,08) \cup (2,08, +\infty).
+\end{align*}
+
+Nesunku įsitikinti, kad statistikos $T$ reiškmė $t = -1,03$ nepatenka į kritinę sritį $K$. Tai reiškia, kad nulinė hipotezė priimama. Dydis $l^T \beta$ arba skirtumas $a_1 - b_1$ yra statistiškai nereikšmingas, galima laikyti, kad jis lygus 0. Galima teigti, kad euro įvedimas nepadarė įtakos mineralinio vandens kainų augimo ar mažėjimo tempui. Kainų augimo greitis prieš įvedant eurą ir po euro įvedimo išliko daugmaž vienodas.
+
+\section{Išvados}
+
+Ištyrus mineralinio vandens kainas 2014--2015 m. laikotarpiu, kuris apima euro įvedimą (2015 m. sausio 1 d.), galima daryti tokias išvadas:
+\\
+\\
+1) Nors mineralinio vandens kainos iki euro įvedimo ir po jo įvedimo buvo aprašytos tiesėmis $Y_t = \begin{cases} a_0 + a_1 t + \varepsilon_t, & t \leqslant k, \\ b_0 + b_1 t + \varepsilon_t, & t > k, \end{cases}$, kuriose bendrai buvo keturi parametrai, pasinaudojus apribojimu $a_0 + a_1 k = b_0 + b_1k$ gautas tiesinės regresijos modelis su trimis, o ne keturiais parametrais. Juos įvertinus mažiausių kvadratų metodu ir naudojant \texttt{R} funkciją \texttt{lsfit()} gauti tokie rezultatai: $\hat a_0 = 0,3736$, $\hat a_1 = 0,0074$, $\hat b_1 = 0,013$.
+\\
+\\
+2) Pagal~\eqref{eq:prognozės} formulę apskaičiavus kintamojo $Y$ (mineralinio vandens kainų) prognozes ir jų taškus uždėjus ant mineralinio vandens kainų kitimo laike ($t$) grafiko (žr.~\ref{prognozės} paveikslą) pastebėta, kad prognozių kitimo tendencijos prieš euro įvedimo ir po euro įvedimo nežymiai skiriasi, tačiau vien iš to negalima daryti išvadų apie tai, kad euro įvedimas padarė įtaką mineralinio vandens kainų augimo ar mažėjimo greičiui.
+\\
+\\
+3) Norint ištirti, ar mineralinio vandens kainų kitimo greitis susijęs su euro įvedimu, buvo patikrinta hipotezė apie modelio parametrų $a_1$ ir $b_1$ lygybę. Apskaičiavus statistikos $T$ reikšmę gauta, kad $t = -1,03$. Pasirinkus reikšmingumo lygmenį $\alpha = 0,05$ ir sudarius kritinę sritį $K$ pastebėta, kad $|-1,03| < 2,08 = t_{\frac \alpha 2}(n - 3)$. Tai reiškia, kad nulinė hipotezė $H_0: a_1 = b_1$ arba $H_0: a_1 - b_1 = 0$ priimama. Remiantis tokiais rezultatais galima daryti išvadą, kad euro įvedimas nepakeitė mineralinio vandens kainų kitimo greičio -- tiek 2014 m., tiek 2015 m. kainų augimas arba mažėjimas išliko daugmaž panašus, o kainų kitimo greičio skirtumas tarp 2014 ir 2015 m. metų yra statistiškai nereikšmingas.
+
+\end{document}
